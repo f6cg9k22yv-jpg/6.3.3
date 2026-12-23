@@ -1,0 +1,67 @@
+name: Publish Endless Road
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v6
+
+      - name: Extract game
+        run: |
+          mkdir -p "$RUNNER_TEMP/game"
+          mkdir -p "$RUNNER_TEMP/site"
+
+          ZIP=$(find . -maxdepth 1 -iname "*.zip" | head -n 1)
+
+          if [ -z "$ZIP" ]; then
+            echo "ZIP file not found"
+            exit 1
+          fi
+
+          echo "Found archive: $ZIP"
+          unzip -o "$ZIP" -d "$RUNNER_TEMP/game"
+
+          INDEX=$(find "$RUNNER_TEMP/game" -type f -iname "index.html" | head -n 1)
+
+          if [ -z "$INDEX" ]; then
+            echo "index.html not found"
+            exit 1
+          fi
+
+          GAME_DIR=$(dirname "$INDEX")
+          cp -a "$GAME_DIR"/. "$RUNNER_TEMP/site"/
+
+          echo "Game extracted successfully"
+          ls -la "$RUNNER_TEMP/site"
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload game
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/site
+
+      - name: Publish game
+        id: deployment
+        uses: actions/deploy-pages@v4
